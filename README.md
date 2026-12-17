@@ -36,7 +36,7 @@ floodnet/models/       tgat.py (TGAT, static GraphSAGE, MLP head), heuristics.py
 floodnet/train.py      training / evaluation (AP, AUROC, onset AP, recession AUROC, F1)
 floodnet/accessibility.py  multi-source Dijkstra to nearest hospital, 15-min coverage, false-safe rate, critical segments
 scripts/            build_dataset.py, calibrate.py, train.py, evaluate_access.py
-notebooks/train_colab_kaggle.ipynb   end-to-end run on a Colab/Kaggle GPU
+notebooks/train_colab.ipynb   end-to-end run on a Colab GPU (upload flood-tgat.zip)
 tests/              smoke test + no-future-leak test
 ```
 
@@ -55,7 +55,7 @@ python scripts/evaluate_access.py --data data/processed/dhaka
 python -m pytest -q tests
 ```
 
-On Colab/Kaggle open `notebooks/train_colab_kaggle.ipynb` (GPU on; on Kaggle also turn **Internet on**).
+On Colab: open `notebooks/train_colab.ipynb`, pick the T4 GPU runtime, run cell 1 and upload `flood-tgat.zip`.
 
 ## Evaluation protocol
 
