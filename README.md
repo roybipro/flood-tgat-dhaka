@@ -1,6 +1,8 @@
 # Flood-aware emergency hospital accessibility in Dhaka with temporal graph networks
 
-This folder is a separate project from the temporal-order paper in the rest of this repository; nothing here imports or changes the paper code.
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/roybipro/flood-tgat-dhaka/blob/main/notebooks/train_colab.ipynb)
+
+Click the badge, choose Runtime > Change runtime type > T4 GPU, then Runtime > Run all. No token needed.
 
 Road intersections are nodes, road segments are edges. Each segment gets timestamped **flooded / reopened**
 events carrying rainfall and river-stage context. **TGAT** forecasts which segments will be flooded `h` hours
@@ -36,7 +38,8 @@ floodnet/models/       tgat.py (TGAT, static GraphSAGE, MLP head), heuristics.py
 floodnet/train.py      training / evaluation (AP, AUROC, onset AP, recession AUROC, F1)
 floodnet/accessibility.py  multi-source Dijkstra to nearest hospital, 15-min coverage, false-safe rate, critical segments
 scripts/            build_dataset.py, calibrate.py, train.py, evaluate_access.py
-notebooks/train_colab.ipynb   end-to-end run on a Colab GPU (upload flood-tgat.zip)
+notebooks/train_colab.ipynb   end-to-end run on a Colab GPU
+paper/              IEEE paper (main.tex, refs.bib; results/ filled by scripts/make_tables.py)
 tests/              smoke test + no-future-leak test
 ```
 
@@ -55,7 +58,7 @@ python scripts/evaluate_access.py --data data/processed/dhaka
 python -m pytest -q tests
 ```
 
-On Colab: open `notebooks/train_colab.ipynb`, pick the T4 GPU runtime, run cell 1 and upload `flood-tgat.zip`.
+On Colab: click the badge at the top, pick the T4 GPU runtime, then Run all.
 
 ## Evaluation protocol
 
