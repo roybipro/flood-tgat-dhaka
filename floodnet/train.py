@@ -18,7 +18,7 @@ LEARNED = ("mlp", "sage", "tgat")
 
 def default_hparams():
     return dict(epochs=15, batch=512, lr=1e-3, wd=1e-5, d=64, layers=2, k=10, heads=2, dropout=0.1,
-                patience=4, neg_per_pos=4, transition_weight=5.0, max_eval_hours=300, max_train_hours=None, seed=0)
+                patience=4, neg_per_pos=4, transition_weight=5.0, max_eval_hours=300, max_val_queries=300000, max_train_hours=None, seed=0)
 
 
 class Context:
@@ -99,6 +99,11 @@ def run(bundle_dir, model_name, hp=None, out_dir="runs", device=None, verbose=Tr
         _, s_tr = ctx.edge_inputs(q_tr)
         w_tr = np.where(q_tr["y"] != s_tr, hp["transition_weight"], 1.0).astype(np.float32)
         best, best_state, bad = -1, None, 0
+        # early stopping uses a fixed random subset of validation queries; final metrics use all of them
+        rs = np.random.default_rng(7)
+        vi = np.sort(rs.choice(len(q_val["y"]), min(hp["max_val_queries"], len(q_val["y"])), replace=False))
+        q_vsub = {k: v[vi] for k, v in q_val.items()}
+        s_vsub = s_val[vi]
         n = len(q_tr["eid"])
         if verbose:
             print(f"[{model_name}] train queries={n:,} pos_rate={q_tr['y'].mean():.3f} "
@@ -119,8 +124,8 @@ def run(bundle_dir, model_name, hp=None, out_dir="runs", device=None, verbose=Tr
                 loss.backward()
                 opt.step()
                 tot += loss.item() * len(idx)
-            sv = predict(model, ctx, q_val, device=device)
-            m = evaluate(q_val["y"], sv, s_val)
+            sv = predict(model, ctx, q_vsub, device=device)
+            m = evaluate(q_vsub["y"], sv, s_vsub)
             score = np.nan_to_num(m["onset_ap"]) + np.nan_to_num(m["ap"])
             if verbose:
                 print(f"  epoch {ep + 1:02d} loss={tot / n:.4f} val_ap={m['ap']:.4f} val_onset_ap={m['onset_ap']:.4f}")

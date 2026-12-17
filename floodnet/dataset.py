@@ -56,7 +56,8 @@ def build_real(cfg):
     if rc["source"] == "csv":
         times, rain, glon, glat = rainfall.from_csv(rc["csv"])
     else:
-        times, rain, glon, glat = rainfall.open_meteo_grid(bbox, rc["start"], rc["end"], rc.get("grid", 3))
+        times, rain, glon, glat = rainfall.open_meteo_grid(bbox, rc["start"], rc["end"], rc.get("grid", 2),
+                                                               cache_dir=Path(cfg["out_dir"]).parent.parent / "cache" / "open_meteo")
     rain = rain * rc.get("bias_scale", 1.0)
     if glon is None:
         idw = np.ones((len(nodes), 1), dtype=np.float32)
