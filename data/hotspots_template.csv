@@ -1,0 +1,5 @@
+name,lat,lon,source,date_reported
+# Fill one row per published waterlogging location. Use only citable sources: DNCC/DSCC/DWASA hotspot lists,
+# peer-reviewed maps (e.g. Alam et al. 2023, Environ Monit Assess 195:543), or dated national news reports.
+# Example row (geocode it yourself; coordinates are deliberately left blank):
+Arambagh (Motijheel),,,"Prothom Alo, 13 Jul 2026: https://en.prothomalo.com/bangladesh/city/usi0knq887",2026-07-13

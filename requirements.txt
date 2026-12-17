@@ -1,0 +1,13 @@
+# Core (training)
+torch>=2.1
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+networkx>=3.1
+pyyaml>=6.0
+tqdm>=4.65
+# Data acquisition (only needed for the real Dhaka pipeline)
+osmnx>=1.9
+rasterio>=1.3
+requests>=2.31

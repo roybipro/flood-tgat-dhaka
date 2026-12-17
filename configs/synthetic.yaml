@@ -1,0 +1,30 @@
+# Synthetic city used for smoke tests and for checking the method when offline.
+name: synthetic
+out_dir: data/processed/synthetic
+synthetic:
+  grid: 30            # 30 x 30 intersections
+  spacing_m: 150
+  n_hospitals: 6
+  hours: 12000
+  seed: 0
+simulation:
+  runoff_coeff: 0.85
+  drain_mm_per_h: 8.0
+  sink_drain_penalty: 0.6
+  lateral_frac: 0.35
+  evap_mm_per_h: 0.2
+  flood_on_mm: 300
+  flood_off_mm: 200
+  report_miss_prob: 0.0
+  seed: 0
+task:
+  horizon_h: 3
+  rain_forecast: noisy       # none | noisy | perfect  (nowcast of rain over the horizon)
+  forecast_noise: 0.5        # log-normal sigma of the nowcast error
+  neg_per_pos: 4
+  wet_window_h: 24
+  split: {train_frac: 0.6, val_frac: 0.2}
+access:
+  threshold_min: 6         # the toy city is only 4.5 km across
+  prob_threshold: 0.5
+  population_raster: null

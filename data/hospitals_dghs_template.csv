@@ -1,0 +1,3 @@
+name,lat,lon,beds,type,source_url
+# One row per hospital from the DGHS facility registry / DGHS hospital list (government) and verified private
+# hospitals. OSM hospitals are added automatically; rows here take priority when both are within 80 m.

@@ -1,0 +1,61 @@
+# Real-data pipeline for Dhaka. Run scripts/build_dataset.py --config configs/dhaka.yaml
+name: dhaka
+out_dir: data/processed/dhaka
+
+area:
+  # (west, south, east, north) in degrees. Default: core of DNCC + DSCC.
+  # Shrink it if Colab runs out of memory; widen it for the final study.
+  bbox: [90.34, 23.70, 90.45, 23.83]
+  network_type: drive
+  speeds_kph: null           # null = congested Dhaka defaults in floodnet/data/roads.py; or {primary: 22, ...}
+
+hospitals:
+  use_osm: true              # amenity=hospital from OpenStreetMap
+  dghs_csv: null             # optional: data/hospitals_dghs.csv (name,lat,lon,beds,type,source)
+  min_beds: 0
+
+dem:
+  # Copernicus GLO-30 (open, AWS registry). It is a surface model (includes buildings);
+  # FABDEM (buildings/trees removed) is better if you have it: set dem.path to the GeoTIFF.
+  source: copernicus_glo30
+  path: null
+  tpi_radius_m: 300          # topographic position index radius
+
+rainfall:
+  source: open_meteo_era5    # or: csv  (BMD gauge / IMERG export with columns time,rain_mm)
+  csv: null
+  grid: 3                    # n x n sample points over the bbox, interpolated by IDW
+  start: "2015-01-01"
+  end: "2024-12-31"
+  months: [4, 5, 6, 7, 8, 9, 10]   # pre-monsoon + monsoon
+  bias_scale: 1.0            # multiply ERA5 by this after calibrating against BMD Dhaka gauge
+
+river:
+  csv: null                  # optional FFWC/BWDB stage CSV: time,station,wl_m
+  station: "Dhaka (Mill Barrack)"
+  normal_m: 3.5              # set from FFWC station metadata
+  danger_m: 6.0              # FFWC danger level for the station
+  max_block: 0.7             # fraction of drainage lost when river is at danger level
+  # NOTE: check normal_m / danger_m against FFWC station metadata before using; values above are placeholders.
+
+simulation:
+  runoff_coeff: 0.85
+  drain_mm_per_h: 10.0       # base drainage capacity
+  sink_drain_penalty: 0.6    # sinks drain this much slower
+  lateral_frac: 0.35         # share of ponded water moving to lower neighbours per hour
+  evap_mm_per_h: 0.2
+  flood_on_mm: 300           # Pregnolato et al. (2017): car speed ~0 at ~300 mm
+  flood_off_mm: 200          # hysteresis for reopening
+  report_miss_prob: 0.0      # >0 drops events to mimic incomplete public reports
+  seed: 0
+
+task:
+  horizon_h: 3               # predict state at t + horizon
+  neg_per_pos: 4
+  wet_window_h: 24           # only query hours with rain in the last/next window
+  split: {train_end: "2021-12-31", val_end: "2022-12-31"}   # test = after val_end
+
+access:
+  threshold_min: 15
+  prob_threshold: 0.5
+  population_raster: null    # optional WorldPop GeoTIFF (BGD 100 m)
