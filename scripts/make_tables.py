@@ -52,6 +52,9 @@ macros = {
     "trainEnd": times.iloc[tr - 1].strftime("%Y"), "valEnd": times.iloc[va - 1].strftime("%Y"),
     "horizon": str(b.h), "accessMin": str(b.meta["config"].get("access", {}).get("threshold_min", 15)),
 }
+cal = b.meta.get("calibration") or {}
+macros["calibDrain"] = f"{cal.get('drain_mm_per_h', b.meta['config']['simulation']['drain_mm_per_h']):.1f}"
+macros["calibShare"] = f"{100 * cal.get('target', 0.03):.0f}"
 (out / "stats.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in macros.items()))
 
 # ---------------------------------------------------------------- forecasting table

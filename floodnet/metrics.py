@@ -24,7 +24,14 @@ def evaluate(y, score, state, thr=None):
     return out
 
 
-def best_threshold(y, score):
-    qs = np.unique(np.quantile(score, np.linspace(0.5, 0.999, 120)))
-    f1 = [f1_score(y, score >= q, zero_division=0) for q in qs]
-    return float(qs[int(np.argmax(f1))]) if len(qs) else 0.5
+def best_threshold(y, score, default=0.5):
+    """F1-optimal threshold on validation; falls back to `default` when validation has no positives
+    (otherwise every candidate gives F1 = 0 and the lowest one would close every segment)."""
+    y = np.asarray(y)
+    if y.sum() == 0 or y.sum() == len(y):
+        return float(default)
+    qs = np.unique(np.quantile(score, np.linspace(0.5, 0.9995, 200)))
+    f1 = np.array([f1_score(y, score >= q, zero_division=0) for q in qs])
+    if not len(qs) or f1.max() == 0:
+        return float(default)
+    return float(qs[int(np.argmax(f1))])

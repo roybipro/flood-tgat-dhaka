@@ -18,7 +18,7 @@ LEARNED = ("mlp", "sage", "tgat")
 
 def default_hparams():
     return dict(epochs=15, batch=512, lr=1e-3, wd=1e-5, d=64, layers=2, k=10, heads=2, dropout=0.1,
-                patience=4, neg_per_pos=4, transition_weight=5.0, max_eval_hours=300, max_val_queries=300000, max_train_hours=None, seed=0)
+                patience=4, neg_per_pos=4, transition_weight=5.0, max_eval_hours=300, max_val_queries=300000, max_train_queries=600000, max_train_hours=None, seed=0)
 
 
 class Context:
@@ -91,6 +91,9 @@ def run(bundle_dir, model_name, hp=None, out_dir="runs", device=None, verbose=Tr
     else:
         q_tr = build_queries(b, "train", neg_per_pos=hp["neg_per_pos"], max_hours=hp["max_train_hours"],
                              wet_window=wet, seed=0)
+        if len(q_tr["y"]) > hp["max_train_queries"]:  # keep epochs affordable on a free GPU
+            ti = np.random.default_rng(hp["seed"]).choice(len(q_tr["y"]), hp["max_train_queries"], replace=False)
+            q_tr = {k: v[np.sort(ti)] for k, v in q_tr.items()}
         model = make_model(model_name, ctx, hp).to(device)
         opt = torch.optim.Adam(model.parameters(), lr=hp["lr"], weight_decay=hp["wd"])
         pos_w = torch.tensor((1 - q_tr["y"].mean()) / max(q_tr["y"].mean(), 1e-6), device=device).clamp(max=20)

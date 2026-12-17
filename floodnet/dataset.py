@@ -8,7 +8,7 @@ import pandas as pd
 from .config import out_dir
 from .data import synthetic
 from .data.dem import terrain_features
-from .simulate import simulate
+from .simulate import calibrate_drainage, simulate
 
 
 # ----------------------------------------------------------------------------------------------------------
@@ -74,6 +74,21 @@ def build_real(cfg):
     return _finish(cfg, nodes, segs, arcs, hosp, times, rain, idw, river, tr_end, va_end, qmask)
 
 
+def resimulate(cfg):
+    """Re-run calibration + simulation on an existing bundle, without downloading anything again."""
+    p = Path(cfg["out_dir"])
+    old = json.loads((p / "meta.json").read_text())
+    nodes = pd.read_csv(p / "nodes.csv")
+    segs = pd.read_csv(p / "segments.csv")
+    arcs = pd.read_csv(p / "arcs.csv")
+    hosp = pd.read_csv(p / "hospitals.csv")
+    times = pd.DatetimeIndex(pd.read_csv(p / "times.csv", parse_dates=["time"]).time)
+    a = np.load(p / "arrays.npz")
+    print("re-simulating flood events on the existing dataset (no downloads) ...")
+    return _finish(cfg, nodes, segs, arcs, hosp, times, a["rain"], a["idw"], a["river"], old["train_end"],
+                   old["val_end"], a["query_mask"])
+
+
 def _population(cfg, nodes):
     path = cfg.get("access", {}).get("population_raster")
     if not path:
@@ -112,8 +127,17 @@ def _scenario_hours(rain, idw, start, end, horizon, k=10, gap=48):
 
 def _finish(cfg, nodes, segs, arcs, hosp, times, rain, idw, river, tr_end, va_end, query_mask):
     h = cfg["task"]["horizon_h"]
+    sim = cfg["simulation"]
+    calib = None
+    if sim.get("calibrate", False):
+        target = sim.get("target_peak_closed_share", 0.03)
+        c0, share = calibrate_drainage(nodes, segs, rain, idw, river, sim, tr_end, target)
+        print(f"      calibrated drainage c0 = {c0:.2f} mm/h (median peak closed share {share:.3f}, target {target})")
+        sim = {**sim, "drain_mm_per_h": c0}
+        cfg = {**cfg, "simulation": sim}
+        calib = {"drain_mm_per_h": c0, "median_peak_closed_share": share, "target": target}
     scen_t = _scenario_hours(rain, idw, va_end, len(times) - h, h)
-    events, snaps = simulate(nodes, segs, rain, idw, river, cfg["simulation"], [t + h for t in scen_t])
+    events, snaps = simulate(nodes, segs, rain, idw, river, sim, [t + h for t in scen_t])
     od = out_dir(cfg)
     nodes.to_csv(od / "nodes.csv", index=False)
     segs.to_csv(od / "segments.csv", index=False)
@@ -125,7 +149,8 @@ def _finish(cfg, nodes, segs, arcs, hosp, times, rain, idw, river, tr_end, va_en
                         scen_t=np.array(scen_t), scen_depth=np.stack([snaps[t + h] for t in scen_t]))
     meta = {"name": cfg["name"], "T": len(times), "train_end": tr_end, "val_end": va_end, "horizon_h": h,
             "n_nodes": len(nodes), "n_segments": len(segs), "n_hospitals": len(hosp), "n_events": len(events),
-            "n_flood_events": int((events.kind == 1).sum()), "config": cfg}
+            "n_flood_events": int((events.kind == 1).sum()),
+            "n_segments_ever_flooded": int(events[events.kind == 1].eid.nunique()), "calibration": calib, "config": cfg}
     (od / "meta.json").write_text(json.dumps(meta, indent=2, default=str))
     print(json.dumps({k: v for k, v in meta.items() if k != "config"}, indent=2))
     return od

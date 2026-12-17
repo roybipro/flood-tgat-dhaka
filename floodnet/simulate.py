@@ -91,3 +91,59 @@ def state_matrix_at(events, n_edges, hours):
         idx = np.searchsorted(t, hours, side="right") - 1
         out[:, e] = np.where(idx >= 0, k[np.maximum(idx, 0)] == 1, False)
     return out
+
+
+def storm_windows(rain, idw, end, n=20, before=24, after=48, gap=72):
+    """The n wettest hours (city mean rain) before `end`, at least `gap` h apart, as (start, stop) windows."""
+    city = rain[:end] @ idw.mean(0)
+    order = np.argsort(-city)
+    picked = []
+    for t in order:
+        if city[t] <= 0:
+            break
+        if all(abs(t - p) > gap for p in picked):
+            picked.append(int(t))
+        if len(picked) == n:
+            break
+    return [(max(0, t - before), min(end, t + after)) for t in sorted(picked)]
+
+
+def peak_closed_share(nodes, segments, rain, idw, river, sim, windows):
+    """For each storm window, simulated from dry, the largest share of segments closed at once."""
+    P, has_down = downhill_matrix(nodes, segments)
+    PT = P.T.tocsr()
+    sink = nodes["sink"].values if "sink" in nodes else np.full(len(nodes), 0.5)
+    drain = sim["drain_mm_per_h"] * (1.0 - sim["sink_drain_penalty"] * sink)
+    u, v = segments.u.values, segments.v.values
+    lat = sim["lateral_frac"] * has_down
+    out = []
+    for a, b in windows:
+        W = np.zeros(len(nodes))
+        peak = 0.0
+        for t in range(a, b):
+            W += sim["runoff_coeff"] * (idw @ rain[t])
+            o = lat * W
+            W = W - o + PT @ o
+            W = np.maximum(W - drain * (1.0 - river[t]) - sim["evap_mm_per_h"], 0.0)
+            peak = max(peak, float(np.mean(0.5 * (W[u] + W[v]) >= sim["flood_on_mm"])))
+        out.append(peak)
+    return np.array(out)
+
+
+def calibrate_drainage(nodes, segments, rain, idw, river, sim, train_end, target=0.03, n_storms=20, iters=14):
+    """Pick the base drainage capacity c0 so that, over the n wettest storms of the TRAINING period, the median
+    peak share of closed segments equals `target`. Uses training data only (no test leakage). Returns c0 and the
+    achieved median share."""
+    windows = storm_windows(rain, idw, train_end, n_storms)
+    lo, hi = np.log(0.05), np.log(200.0)  # closed share decreases as drainage increases
+    best = None
+    for _ in range(iters):
+        mid = 0.5 * (lo + hi)
+        share = float(np.median(peak_closed_share(nodes, segments, rain, idw, river,
+                                                  {**sim, "drain_mm_per_h": float(np.exp(mid))}, windows)))
+        best = (float(np.exp(mid)), share)
+        if share > target:
+            lo = mid
+        else:
+            hi = mid
+    return best

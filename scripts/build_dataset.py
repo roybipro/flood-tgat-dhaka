@@ -9,10 +9,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from floodnet.config import load_config  # noqa: E402
-from floodnet.dataset import build_real, build_synthetic  # noqa: E402
+from floodnet.dataset import build_real, build_synthetic, resimulate  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--config", required=True)
+ap.add_argument("--fresh", action="store_true", help="download everything again even if a dataset exists")
 args = ap.parse_args()
 cfg = load_config(args.config)
-(build_synthetic if "synthetic" in cfg else build_real)(cfg)
+if "synthetic" in cfg:
+    build_synthetic(cfg)
+elif not args.fresh and (Path(cfg["out_dir"]) / "arrays.npz").exists():
+    resimulate(cfg)   # roads, hospitals, DEM and rainfall already downloaded: only redo the flood events
+else:
+    build_real(cfg)
