@@ -36,6 +36,9 @@ for m in args.models:
     q = {"eid": np.tile(np.arange(E), len(b.scen_t)), "t": np.repeat(b.scen_t, E).astype(float),
          "y": np.zeros(E * len(b.scen_t), np.float32)}
     res_path = Path(args.runs) / b.meta["name"] / f"{m}_seed{args.seed}.json"
+    if not res_path.exists():
+        print(f"skipping {m}: no trained run at {res_path}")
+        continue
     res = json.loads(res_path.read_text())
     if m in HEURISTICS:
         s = HEURISTICS[m](ctx.hist, q, b)
@@ -47,6 +50,7 @@ for m in args.models:
     thresholds[m] = res["val"]["thr"]  # F1-optimal threshold chosen on validation
 
 tab = []
+args.models = [m for m in args.models if m in scores]
 for m in args.models:
     t = scenario_table(b, {m: scores[m]}, prob_threshold=thresholds[m], threshold_min=args.threshold_min)
     tab.append(t if not tab else t[~t.network.isin(["normal", "truth"])])
