@@ -39,10 +39,10 @@ river:
   # NOTE: check normal_m / danger_m against FFWC station metadata before using; values above are placeholders.
 
 simulation:
-  calibrate: true            # set drain_mm_per_h from the training-period storms (below); false = use it as given
+  calibrate: rain            # rain: scale ERA5 peaks (drainage fixed) | drain: tune drainage | false: no calibration
   target_peak_closed_share: 0.03   # median, over the 20 wettest training storms, of the peak share of closed segments
   runoff_coeff: 0.85
-  drain_mm_per_h: 10.0       # base drainage capacity (overwritten when calibrate is true)
+  drain_mm_per_h: 10.0       # base drainage capacity (only tuned when calibrate: drain)
   sink_drain_penalty: 0.6    # sinks drain this much slower
   lateral_frac: 0.35         # share of ponded water moving to lower neighbours per hour
   evap_mm_per_h: 0.2

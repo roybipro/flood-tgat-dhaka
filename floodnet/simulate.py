@@ -121,7 +121,7 @@ def peak_closed_share(nodes, segments, rain, idw, river, sim, windows):
         W = np.zeros(len(nodes))
         peak = 0.0
         for t in range(a, b):
-            W += sim["runoff_coeff"] * (idw @ rain[t])
+            W += sim["runoff_coeff"] * sim.get("rain_scale", 1.0) * (idw @ rain[t])
             o = lat * W
             W = W - o + PT @ o
             W = np.maximum(W - drain * (1.0 - river[t]) - sim["evap_mm_per_h"], 0.0)
@@ -147,3 +147,33 @@ def calibrate_drainage(nodes, segments, rain, idw, river, sim, train_end, target
         else:
             hi = mid
     return best
+
+
+def calibrate_rain_scale(nodes, segments, rain, idw, river, sim, train_end, target=0.03, n_storms=20, iters=14):
+    """Keep a physically plausible drainage capacity and instead correct ERA5's known under-estimation of
+    short convective peaks: find the rainfall multiplier k so that, over the n wettest TRAINING storms, the
+    median peak share of closed segments equals `target`. Returns k and the achieved median share."""
+    windows = storm_windows(rain, idw, train_end, n_storms)
+    lo, hi = np.log(0.5), np.log(50.0)  # closed share increases with k
+    best = None
+    for _ in range(iters):
+        mid = 0.5 * (lo + hi)
+        share = float(np.median(peak_closed_share(nodes, segments, rain, idw, river,
+                                                  {**sim, "rain_scale": float(np.exp(mid))}, windows)))
+        best = (float(np.exp(mid)), share)
+        if share < target:
+            lo = mid
+        else:
+            hi = mid
+    return best
+
+
+def flood_durations(events):
+    """Hours each closure lasted (flood event to the next reopen of the same segment)."""
+    d = []
+    for _, g in events.sort_values("t").groupby("eid"):
+        t, k = g.t.values, g.kind.values
+        for i in range(len(t) - 1):
+            if k[i] == 1 and k[i + 1] == 0:
+                d.append(t[i + 1] - t[i])
+    return np.array(d)

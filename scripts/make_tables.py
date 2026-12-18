@@ -55,6 +55,11 @@ macros = {
 cal = b.meta.get("calibration") or {}
 macros["calibDrain"] = f"{cal.get('drain_mm_per_h', b.meta['config']['simulation']['drain_mm_per_h']):.1f}"
 macros["calibShare"] = f"{100 * cal.get('target', 0.03):.0f}"
+macros["calibScale"] = f"{cal.get('rain_scale', 1.0):.2f}"
+mh = cal.get("median_flood_hours")
+macros["floodMedianHours"] = "--" if mh is None else f"{mh:.0f}"
+ph = cal.get("p90_flood_hours")
+macros["floodPninetyHours"] = "--" if ph is None else f"{ph:.0f}"
 (out / "stats.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in macros.items()))
 
 # ---------------------------------------------------------------- forecasting table

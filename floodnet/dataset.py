@@ -8,7 +8,7 @@ import pandas as pd
 from .config import out_dir
 from .data import synthetic
 from .data.dem import terrain_features
-from .simulate import calibrate_drainage, simulate
+from .simulate import calibrate_drainage, calibrate_rain_scale, flood_durations, simulate
 
 
 # ----------------------------------------------------------------------------------------------------------
@@ -85,7 +85,8 @@ def resimulate(cfg):
     times = pd.DatetimeIndex(pd.read_csv(p / "times.csv", parse_dates=["time"]).time)
     a = np.load(p / "arrays.npz")
     print("re-simulating flood events on the existing dataset (no downloads) ...")
-    return _finish(cfg, nodes, segs, arcs, hosp, times, a["rain"], a["idw"], a["river"], old["train_end"],
+    raw = a["rain_raw"] if "rain_raw" in a else a["rain"]   # never re-scale already-scaled rainfall
+    return _finish(cfg, nodes, segs, arcs, hosp, times, raw, a["idw"], a["river"], old["train_end"],
                    old["val_end"], a["query_mask"])
 
 
@@ -129,13 +130,22 @@ def _finish(cfg, nodes, segs, arcs, hosp, times, rain, idw, river, tr_end, va_en
     h = cfg["task"]["horizon_h"]
     sim = cfg["simulation"]
     calib = None
-    if sim.get("calibrate", False):
-        target = sim.get("target_peak_closed_share", 0.03)
+    rain_raw = rain
+    mode = sim.get("calibrate", False)
+    target = sim.get("target_peak_closed_share", 0.03)
+    if mode in (True, "rain"):   # default: realistic drainage, bias-correct rainfall peaks
+        k, share = calibrate_rain_scale(nodes, segs, rain, idw, river, sim, tr_end, target)
+        print(f"      calibrated rainfall multiplier k = {k:.2f} (median peak closed share {share:.3f}, target {target})")
+        rain = (rain * k).astype(np.float32)
+        calib = {"mode": "rain", "rain_scale": k, "drain_mm_per_h": sim["drain_mm_per_h"],
+                 "median_peak_closed_share": share, "target": target}
+    elif mode == "drain":
         c0, share = calibrate_drainage(nodes, segs, rain, idw, river, sim, tr_end, target)
         print(f"      calibrated drainage c0 = {c0:.2f} mm/h (median peak closed share {share:.3f}, target {target})")
         sim = {**sim, "drain_mm_per_h": c0}
         cfg = {**cfg, "simulation": sim}
-        calib = {"drain_mm_per_h": c0, "median_peak_closed_share": share, "target": target}
+        calib = {"mode": "drain", "rain_scale": 1.0, "drain_mm_per_h": c0, "median_peak_closed_share": share,
+                 "target": target}
     scen_t = _scenario_hours(rain, idw, va_end, len(times) - h, h)
     events, snaps = simulate(nodes, segs, rain, idw, river, sim, [t + h for t in scen_t])
     od = out_dir(cfg)
@@ -145,7 +155,12 @@ def _finish(cfg, nodes, segs, arcs, hosp, times, rain, idw, river, tr_end, va_en
     hosp.to_csv(od / "hospitals.csv", index=False)
     events.to_csv(od / "events.csv.gz", index=False)
     pd.DataFrame({"time": times}).to_csv(od / "times.csv", index=False)
-    np.savez_compressed(od / "arrays.npz", rain=rain, idw=idw, river=river, query_mask=query_mask,
+    if calib is not None:
+        dur = flood_durations(events[events.t < tr_end])
+        calib.update(median_flood_hours=float(np.median(dur)) if len(dur) else None,
+                     p90_flood_hours=float(np.percentile(dur, 90)) if len(dur) else None)
+        print(f"      flood duration (training): median {calib['median_flood_hours']} h, p90 {calib['p90_flood_hours']} h")
+    np.savez_compressed(od / "arrays.npz", rain=rain, rain_raw=rain_raw, idw=idw, river=river, query_mask=query_mask,
                         scen_t=np.array(scen_t), scen_depth=np.stack([snaps[t + h] for t in scen_t]))
     meta = {"name": cfg["name"], "T": len(times), "train_end": tr_end, "val_end": va_end, "horizon_h": h,
             "n_nodes": len(nodes), "n_segments": len(segs), "n_hospitals": len(hosp), "n_events": len(events),
