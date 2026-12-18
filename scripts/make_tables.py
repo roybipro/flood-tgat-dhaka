@@ -20,8 +20,8 @@ from floodnet.dataset import Bundle  # noqa: E402
 from floodnet.simulate import pregnolato_speed_factor  # noqa: E402
 
 NAMES = {"persistence": "Persistence", "edgebank": "EdgeBank", "edgebank_rain": "EdgeBank+rain", "mlp": "MLP (no graph)",
-         "sage": "GraphSAGE (static)", "tgat": "TGAT (ours)", "normal": "Normal network", "truth": "True flooded network"}
-ORDER = ["persistence", "edgebank", "edgebank_rain", "mlp", "sage", "tgat"]
+         "sage": "GraphSAGE (static)", "tgat": "TGAT", "tgat_sage": "TGAT+GraphSAGE (ours)", "normal": "Normal network", "truth": "True flooded network"}
+ORDER = ["persistence", "edgebank", "edgebank_rain", "mlp", "sage", "tgat", "tgat_sage"]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)
@@ -109,7 +109,8 @@ t = acc.loc["truth"]
     f"\\newcommand{{\\pctWithinFlood}}{{{100 * t['pop_within_threshold']:.1f}}}\n"
     f"\\newcommand{{\\pctCutFlood}}{{{100 * t['pop_cut_off']:.1f}}}\n"
     f"\\newcommand{{\\pctFalseSafeNormal}}{{{100 * acc.loc['normal', 'false_safe']:.1f}}}\n"
-    + (f"\\newcommand{{\\pctFalseSafeTGAT}}{{{100 * acc.loc['tgat', 'false_safe']:.1f}}}\n" if "tgat" in acc.index else ""))
+    + (f"\\newcommand{{\\pctFalseSafeTGAT}}{{{100 * acc.loc['tgat', 'false_safe']:.1f}}}\n" if "tgat" in acc.index else "")
+    + (f"\\newcommand{{\\pctFalseSafeHybrid}}{{{100 * acc.loc['tgat_sage', 'false_safe']:.1f}}}\n" if "tgat_sage" in acc.index else ""))
 
 # ---------------------------------------------------------------- map of the worst scenario
 import matplotlib  # noqa: E402

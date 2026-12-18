@@ -20,7 +20,7 @@ from floodnet.train import Context, make_model, predict  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)
 ap.add_argument("--runs", default="runs")
-ap.add_argument("--models", nargs="+", default=["persistence", "edgebank_rain", "mlp", "sage", "tgat"])
+ap.add_argument("--models", nargs="+", default=["persistence", "edgebank_rain", "mlp", "sage", "tgat", "tgat_sage"])
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--threshold_min", type=float, default=None, help="default: access.threshold_min in the config")
 args = ap.parse_args()

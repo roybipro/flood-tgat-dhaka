@@ -200,6 +200,9 @@ class Bundle:
         rng = np.random.default_rng(123)
         # one multiplicative error per hour and rain grid point, fixed for the whole dataset
         self._fc_noise = rng.lognormal(-0.5 * sigma ** 2, sigma, self.rain.shape).astype(np.float32)
+        city = self.rain @ self.idw.mean(0)
+        wet = np.where(city >= 1.0, np.arange(self.T), -10_000)
+        self._last_wet = np.maximum.accumulate(wet)
         self.node_feat = self._node_features()
         self.edge_feat = self._edge_features()
 
@@ -230,6 +233,9 @@ class Bundle:
         f = [np.log1p(x) for x in f]
         f.append(self.river[np.clip(np.asarray(t, dtype=int), 0, self.T - 1)])
         f.append(np.log1p(self.rain_forecast(eids, t)))
+        # hours since the city last had >= 1 mm/h of rain (how long draining has been going on); causal
+        tt = np.clip(np.asarray(t, dtype=int), 0, self.T - 1)
+        f.append(np.log1p(np.minimum(tt - self._last_wet[tt], 240)) / 5.0)
         return np.stack(f, 1).astype(np.float32)
 
     def _node_features(self):

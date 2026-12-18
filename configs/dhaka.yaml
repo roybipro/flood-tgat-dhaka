@@ -46,6 +46,7 @@ simulation:
   sink_drain_penalty: 0.6    # sinks drain this much slower
   lateral_frac: 0.35         # share of ponded water moving to lower neighbours per hour
   evap_mm_per_h: 0.2
+  max_ponding_mm: 450        # deeper water spills off the road onto surrounding land (bounds flood duration)
   flood_on_mm: 300           # Pregnolato et al. (2017): car speed ~0 at ~300 mm
   flood_off_mm: 200          # hysteresis for reopening
   report_miss_prob: 0.0      # >0 drops events to mimic incomplete public reports

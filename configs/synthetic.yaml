@@ -13,6 +13,7 @@ simulation:
   sink_drain_penalty: 0.6
   lateral_frac: 0.35
   evap_mm_per_h: 0.2
+  max_ponding_mm: 450        # deeper water spills off the road onto surrounding land (bounds flood duration)
   flood_on_mm: 300
   flood_off_mm: 200
   report_miss_prob: 0.0

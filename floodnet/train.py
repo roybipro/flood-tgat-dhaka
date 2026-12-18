@@ -11,9 +11,9 @@ from .dataset import Bundle
 from .events import EdgeHistory, NeighborFinder, build_queries, event_features
 from .metrics import best_threshold, evaluate
 from .models.heuristics import HEURISTICS
-from .models.tgat import SAGE, TGAT, NoGraph, SegmentClassifier
+from .models.tgat import SAGE, TGAT, Concat, NoGraph, SegmentClassifier
 
-LEARNED = ("mlp", "sage", "tgat")
+LEARNED = ("mlp", "sage", "tgat", "tgat_sage")
 
 
 def default_hparams():
@@ -31,7 +31,7 @@ class Context:
         self.obs = obs
         self.hist = EdgeHistory(obs, b.n_edges, b.T)
         self.finder = NeighborFinder(obs, b.seg_u, b.seg_v, b.n_nodes, b.T)
-        self.event_feat = event_features(b, obs) if len(obs) else np.zeros((1, 6), np.float32)
+        self.event_feat = event_features(b, obs) if len(obs) else np.zeros((1, 1 + b.rain_features(np.array([0]), np.array([0])).shape[1]), np.float32)
 
     def edge_inputs(self, q):
         b = self.b
@@ -46,13 +46,18 @@ def make_model(name, ctx, hp):
     if name == "tgat":
         enc = TGAT(b.node_feat, ctx.event_feat, ctx.finder, d=hp["d"], layers=hp["layers"], k=hp["k"],
                    heads=hp["heads"], dropout=hp["dropout"])
+    elif name == "tgat_sage":
+        enc = Concat(TGAT(b.node_feat, ctx.event_feat, ctx.finder, d=hp["d"], layers=hp["layers"], k=hp["k"],
+                          heads=hp["heads"], dropout=hp["dropout"]),
+                     SAGE(b.node_feat, b.seg_u, b.seg_v, d=hp["d"], layers=hp["layers"], dropout=hp["dropout"]))
     elif name == "sage":
         enc = SAGE(b.node_feat, b.seg_u, b.seg_v, d=hp["d"], layers=hp["layers"], dropout=hp["dropout"])
     elif name == "mlp":
         enc = NoGraph()
     else:
         raise ValueError(name)
-    return SegmentClassifier(enc, b.edge_feat.shape[1], 6, hidden=hp["d"], dropout=hp["dropout"])
+    d_rain = b.rain_features(np.array([0]), np.array([0])).shape[1]
+    return SegmentClassifier(enc, b.edge_feat.shape[1], d_rain, hidden=hp["d"], dropout=hp["dropout"])
 
 
 @torch.no_grad()

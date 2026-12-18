@@ -104,6 +104,20 @@ class SAGE(nn.Module):
         return h[torch.as_tensor(u, device=dev)], h[torch.as_tensor(v, device=dev)]
 
 
+class Concat(nn.Module):
+    """TGAT (temporal event neighbourhood) + GraphSAGE (static spatial neighbourhood) side by side."""
+
+    def __init__(self, a, b):
+        super().__init__()
+        self.a, self.b = a, b
+        self.out_dim = a.out_dim + b.out_dim
+
+    def forward(self, u, v, t):
+        au, av = self.a(u, v, t)
+        bu, bv = self.b(u, v, t)
+        return torch.cat([au, bu], -1), torch.cat([av, bv], -1)
+
+
 class NoGraph(nn.Module):
     """No graph at all: the head sees only the segment's own features (MLP baseline)."""
     out_dim = 0

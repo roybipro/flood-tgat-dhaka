@@ -26,7 +26,7 @@ def test_pipeline(tmp_path):
     d, h, _ = nearest_hospital(b, np.ones(b.n_edges))
     assert np.isfinite(d).all()
     hp = dict(epochs=1, max_eval_hours=20, max_train_hours=40, d=16, k=4)
-    for m in ["persistence", "edgebank_rain", "mlp", "sage", "tgat"]:
+    for m in ["persistence", "edgebank_rain", "mlp", "sage", "tgat", "tgat_sage"]:
         res, _, _ = run(tmp_path / "bundle", m, hp, out_dir=tmp_path / "runs", verbose=False)
         assert 0 <= res["test"]["auroc"] <= 1 or np.isnan(res["test"]["auroc"])
 

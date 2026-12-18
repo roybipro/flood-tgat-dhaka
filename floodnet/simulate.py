@@ -50,6 +50,7 @@ def simulate(nodes, segments, rain_grid, idw, river_block, sim, scenario_hours=N
     u, v = segments.u.values, segments.v.values
     on, off = sim["flood_on_mm"], sim["flood_off_mm"]
     lat = sim["lateral_frac"] * has_down
+    cap = sim.get("max_ponding_mm", np.inf) or np.inf
     W = np.zeros(len(nodes))
     state = np.zeros(len(segments), dtype=bool)
     ev_e, ev_t, ev_k, ev_d = [], [], [], []
@@ -60,6 +61,7 @@ def simulate(nodes, segments, rain_grid, idw, river_block, sim, scenario_hours=N
         out = lat * W
         W = W - out + PT @ out
         W = np.maximum(W - drain * (1.0 - river_block[t]) - sim["evap_mm_per_h"], 0.0)
+        W = np.minimum(W, cap)  # water deeper than the cap spills off the road onto surrounding land
         d = 0.5 * (W[u] + W[v])
         new = np.where(state, d >= off, d >= on)
         ch = np.flatnonzero(new != state)
@@ -125,6 +127,7 @@ def peak_closed_share(nodes, segments, rain, idw, river, sim, windows):
             o = lat * W
             W = W - o + PT @ o
             W = np.maximum(W - drain * (1.0 - river[t]) - sim["evap_mm_per_h"], 0.0)
+            W = np.minimum(W, sim.get("max_ponding_mm", np.inf))
             peak = max(peak, float(np.mean(0.5 * (W[u] + W[v]) >= sim["flood_on_mm"])))
         out.append(peak)
     return np.array(out)
